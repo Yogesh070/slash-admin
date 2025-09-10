@@ -1,34 +1,42 @@
-import userService from "@/api/services/userService";
+import { type RegisterReq } from "@/api/services/userService";
+import { useSignUp } from "@/store/userStore";
 import { Button } from "@/ui/button";
-import { Form, FormControl, FormField, FormItem, FormMessage } from "@/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/ui/form";
 import { Input } from "@/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ReturnButton } from "./components/ReturnButton";
 import { LoginStateEnum, useLoginStateContext } from "./providers/login-provider";
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 
 function RegisterForm() {
 	const { t } = useTranslation();
 	const { loginState, backToLogin } = useLoginStateContext();
+	const [loading, setLoading] = useState(false);
 
-	const signUpMutation = useMutation({
-		mutationFn: userService.signup,
-	});
+	const signUp = useSignUp();
 
-	const form = useForm({
+	const form = useForm<RegisterReq & { confirmPassword: string }>({
 		defaultValues: {
-			username: "",
 			email: "",
+			first_name: "",
+			last_name: "",
 			password: "",
+			phone_number: "",
 			confirmPassword: "",
 		},
 	});
 
-	const onFinish = async (values: any) => {
-		console.log("Received values of form: ", values);
-		await signUpMutation.mutateAsync(values);
-		backToLogin();
+	const onFinish = async (values: RegisterReq & { confirmPassword: string }) => {
+		setLoading(true);
+		try {
+			const { confirmPassword, ...registerData } = values;
+			await signUp(registerData);
+			backToLogin();
+		} finally {
+			setLoading(false);
+		}
 	};
 
 	if (loginState !== LoginStateEnum.REGISTER) return null;
@@ -42,12 +50,36 @@ function RegisterForm() {
 
 				<FormField
 					control={form.control}
-					name="username"
-					rules={{ required: t("sys.login.accountPlaceholder") }}
+					name="first_name"
+					rules={{ 
+						required: "First name is required",
+						minLength: { value: 1, message: "First name must be at least 1 character" },
+						maxLength: { value: 100, message: "First name must be less than 100 characters" }
+					}}
 					render={({ field }) => (
 						<FormItem>
+							<FormLabel>First Name</FormLabel>
 							<FormControl>
-								<Input placeholder={t("sys.login.userName")} {...field} />
+								<Input placeholder="Enter your first name" {...field} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+
+				<FormField
+					control={form.control}
+					name="last_name"
+					rules={{ 
+						required: "Last name is required",
+						minLength: { value: 1, message: "Last name must be at least 1 character" },
+						maxLength: { value: 100, message: "Last name must be less than 100 characters" }
+					}}
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Last Name</FormLabel>
+							<FormControl>
+								<Input placeholder="Enter your last name" {...field} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>
@@ -57,11 +89,36 @@ function RegisterForm() {
 				<FormField
 					control={form.control}
 					name="email"
-					rules={{ required: t("sys.login.emaildPlaceholder") }}
+					rules={{ 
+						required: "Email is required",
+						pattern: {
+							value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+							message: "Invalid email address"
+						},
+						maxLength: { value: 255, message: "Email must be less than 255 characters" }
+					}}
 					render={({ field }) => (
 						<FormItem>
+							<FormLabel>Email</FormLabel>
 							<FormControl>
-								<Input placeholder={t("sys.login.email")} {...field} />
+								<Input type="email" placeholder="Enter your email" {...field} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+
+				<FormField
+					control={form.control}
+					name="phone_number"
+					rules={{ 
+						maxLength: { value: 20, message: "Phone number must be less than 20 characters" }
+					}}
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Phone Number (Optional)</FormLabel>
+							<FormControl>
+								<Input type="tel" placeholder="Enter your phone number" {...field} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>
@@ -71,11 +128,16 @@ function RegisterForm() {
 				<FormField
 					control={form.control}
 					name="password"
-					rules={{ required: t("sys.login.passwordPlaceholder") }}
+					rules={{ 
+						required: "Password is required",
+						minLength: { value: 8, message: "Password must be at least 8 characters" },
+						maxLength: { value: 128, message: "Password must be less than 128 characters" }
+					}}
 					render={({ field }) => (
 						<FormItem>
+							<FormLabel>Password</FormLabel>
 							<FormControl>
-								<Input type="password" placeholder={t("sys.login.password")} {...field} />
+								<Input type="password" placeholder="Enter your password (8-128 characters)" {...field} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>
@@ -86,20 +148,22 @@ function RegisterForm() {
 					control={form.control}
 					name="confirmPassword"
 					rules={{
-						required: t("sys.login.confirmPasswordPlaceholder"),
-						validate: (value) => value === form.getValues("password") || t("sys.login.diffPwd"),
+						required: "Please confirm your password",
+						validate: (value) => value === form.getValues("password") || "Passwords do not match",
 					}}
 					render={({ field }) => (
 						<FormItem>
+							<FormLabel>Confirm Password</FormLabel>
 							<FormControl>
-								<Input type="password" placeholder={t("sys.login.confirmPassword")} {...field} />
+								<Input type="password" placeholder="Confirm your password" {...field} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>
 					)}
 				/>
 
-				<Button type="submit" className="w-full">
+				<Button type="submit" className="w-full" disabled={loading}>
+					{loading && <Loader2 className="animate-spin mr-2" />}
 					{t("sys.login.registerButton")}
 				</Button>
 

@@ -14,28 +14,61 @@ const axiosInstance = axios.create({
 
 axiosInstance.interceptors.request.use(
 	(config) => {
-		config.headers.Authorization = "Bearer Token";
+		const token = userStore.getState().userToken.accessToken;
+		if (token) {
+			config.headers.Authorization = `Bearer ${token}`;
+		}
 		return config;
 	},
 	(error) => Promise.reject(error),
 );
 
 axiosInstance.interceptors.response.use(
-	(res: AxiosResponse<Result<any>>) => {
+	(res: AxiosResponse<any>) => {
 		if (!res.data) throw new Error(t("sys.api.apiRequestFailed"));
-		const { status, data, message } = res.data;
-		if (status === ResultStatus.SUCCESS) {
-			return data;
+		
+		// Handle Kickspace API response format: { success, message, data?, errors? }
+		if (typeof res.data.success === 'boolean') {
+			const { success, data, message, errors } = res.data;
+			if (success) {
+				return data || res.data;
+			}
+			
+			// Handle validation errors
+			if (errors && typeof errors === 'object') {
+				const errorMessages = Object.values(errors).flat().join(', ');
+				throw new Error(errorMessages || message || t("sys.api.apiRequestFailed"));
+			}
+			
+			throw new Error(message || t("sys.api.apiRequestFailed"));
 		}
-		throw new Error(message || t("sys.api.apiRequestFailed"));
+		
+		// Fallback for legacy format or direct data response
+		return res.data;
 	},
-	(error: AxiosError<Result>) => {
+	(error: AxiosError<any>) => {
 		const { response, message } = error || {};
-		const errMsg = response?.data?.message || message || t("sys.api.errorMessage");
+		let errMsg = message || t("sys.api.errorMessage");
+		
+		if (response?.data) {
+			// Handle Kickspace error response format
+			if (response.data.message) {
+				errMsg = response.data.message;
+			}
+			
+			// Handle validation errors
+			if (response.data.errors && typeof response.data.errors === 'object') {
+				const errorMessages = Object.values(response.data.errors).flat().join(', ');
+				if (errorMessages) errMsg = errorMessages;
+			}
+		}
+		
 		toast.error(errMsg, { position: "top-center" });
+		
 		if (response?.status === 401) {
 			userStore.getState().actions.clearUserInfoAndToken();
 		}
+		
 		return Promise.reject(error);
 	},
 );

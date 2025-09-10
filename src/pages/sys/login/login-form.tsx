@@ -1,5 +1,4 @@
-import { DB_USER } from "@/_mock/assets_backup";
-import type { SignInReq } from "@/api/services/userService";
+import type { LoginReq } from "@/api/services/userService";
 import { Icon } from "@/components/icon";
 import { GLOBAL_CONFIG } from "@/global-config";
 import { useSignIn } from "@/store/userStore";
@@ -25,19 +24,24 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
 	const { loginState, setLoginState } = useLoginStateContext();
 	const signIn = useSignIn();
 
-	const form = useForm<SignInReq>({
+	const form = useForm<LoginReq>({
 		defaultValues: {
-			username: DB_USER[0].username,
-			password: DB_USER[0].password,
+			email: "",
+			password: "",
+			remember_me: true,
 		},
 	});
 
 	if (loginState !== LoginStateEnum.LOGIN) return null;
 
-	const handleFinish = async (values: SignInReq) => {
+	const handleFinish = async (values: LoginReq) => {
 		setLoading(true);
 		try {
-			await signIn(values);
+			const loginData = {
+				...values,
+				remember_me: remember,
+			};
+			await signIn(loginData);
 			navigatge(GLOBAL_CONFIG.defaultRoute, { replace: true });
 			toast.success(t("sys.login.loginSuccessTitle"), {
 				closeButton: true,
@@ -58,13 +62,19 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
 
 					<FormField
 						control={form.control}
-						name="username"
-						rules={{ required: t("sys.login.accountPlaceholder") }}
+						name="email"
+						rules={{ 
+							required: t("sys.login.accountPlaceholder"),
+							pattern: {
+								value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+								message: "Invalid email address"
+							}
+						}}
 						render={({ field }) => (
 							<FormItem>
-								<FormLabel>{t("sys.login.userName")}</FormLabel>
+								<FormLabel>Email</FormLabel>
 								<FormControl>
-									<Input placeholder={DB_USER.map((user) => user.username).join("/")} {...field} />
+									<Input type="email" placeholder="Enter your email" {...field} />
 								</FormControl>
 								<FormMessage />
 							</FormItem>
@@ -79,7 +89,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
 							<FormItem>
 								<FormLabel>{t("sys.login.password")}</FormLabel>
 								<FormControl>
-									<Input type="password" placeholder={DB_USER[0].password} {...field} suppressHydrationWarning />
+									<Input type="password" placeholder="Enter your password" {...field} />
 								</FormControl>
 								<FormMessage />
 							</FormItem>

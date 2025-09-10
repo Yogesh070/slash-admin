@@ -7,6 +7,20 @@ export function getFrontendDashboardRoutes(): RouteObject[] {
 		{ path: "workbench", element: Component("/pages/dashboard/workbench") },
 		{ path: "analysis", element: Component("/pages/dashboard/analysis") },
 		{
+			path: "facilities",
+			children: [
+				{ index: true, element: Component("/pages/facilities") },
+				{ path: ":id", element: Component("/pages/facilities/detail") },
+			],
+		},
+		{
+			path: "bookings",
+			children: [
+				{ index: true, element: Component("/pages/bookings") },
+				{ path: ":id", element: Component("/pages/bookings/detail") },
+			],
+		},
+		{
 			path: "components",
 			children: [
 				{ index: true, element: <Navigate to="animate" replace /> },
